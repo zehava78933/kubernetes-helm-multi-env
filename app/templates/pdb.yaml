@@ -1,0 +1,15 @@
+{{- if .Values.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.frontend.component }}-pdb
+  namespace: {{ .Values.frontend.namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.frontend.component }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable | default 2 }}
+  selector:
+    matchLabels:
+      app: {{ .Values.frontend.component }}
+{{- end }}

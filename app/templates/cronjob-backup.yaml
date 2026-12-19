@@ -1,0 +1,49 @@
+{{- if .Values.database.backup.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "app.fullname" . }}-db-backup-cronjob
+  namespace: {{ .Values.database.namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{.Values.database.component }}
+spec:
+  schedule: {{ .Values.database.backupSchedule | default "0 3 * * *" | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: {{ include "app.fullname" . }}-db-backup-cronjob
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: {{ .Values.database.component }}-backup
+              image: {{ .Values.database.cronjob.image | default "postgres:15-alpine" | quote}}
+              env:
+                - name: PGPASSWORD 
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+                      key: POSTGRES_PASSWORD
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+                      key: POSTGRES_USER 
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+                      key: POSTGRES_DB                       
+              command:
+                - /bin/sh
+                - -c
+                - "echo 'Starting database backup...'; pg_dump -h {{ include "app.fullname" . }}-{{ .Values.database.component }}-service > /backup/db.sql; echo 'Backup finished successfully!';"
+              volumeMounts:
+                - name: backup-storage
+                  mountPath: /backup 
+          volumes:
+            - name: backup-storage
+              emptyDir: {}
+{{- end }}

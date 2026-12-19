@@ -1,0 +1,47 @@
+{{- if and .Values.monitoring.enabled .Values.monitoring.alertsEnabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "app.fullname" .}}-backend-alerts
+  namespace: {{ .Values.backend.namespace | default "default" }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.backend.component}}
+    release: prometheus-stack
+spec:
+  groups:
+  - name: {{ include "app.fullname" .}}-backend-alerts
+    rules:
+    - alert: Backendpoddown
+      expr: up{app="{{ .Values.backend.component }}"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "backend service is down"
+        description: "The backend pod has been unreachable for more than 1 minute."
+    - alert: BackendHighErrorRate
+      expr: rate(http_requests_total{app="{{ .Values.backend.component }}", status=~"5.."}[5m]) > 0.05
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High 5xx error rate on backend"
+        description: "More than 5% of requests to backend are failing with 5xx errors."
+    - alert: BackendHighMemoryUsage
+      expr: container_memory_working_set_bytes{container="{{ .Values.backend.component }}-container"} / container_spec_memory_limit_bytes{container="{{ .Values.backend.component }}-container"} > 0.85
+      for: 3m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Backend memory usage is above 85%"
+        description: "Backend container is approaching its memory limit and risks OOMKilled."
+    - alert: BackendPodCrashLooping
+      expr: rate(kube_pod_container_status_restarts_total{container="{{ .Values.backend.component }}-container"}[10m]) > 0
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Backend container is crash looping"
+        description: "The backend container has restarted multiple times in the last 10 minutes."
+{{- end }}

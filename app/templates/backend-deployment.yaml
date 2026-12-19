@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.backend.component }}
+  namespace: {{ .Values.backend.namespace }}
+  labels: 
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.backend.component }}
+    serviceName: {{ .Values.backend.component }}-service
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels:
+     app:  {{ .Values.backend.component }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" . | nindent 8 }}
+        app: {{ .Values.backend.component }}
+    spec:
+      containers:
+      - name: {{ .Values.backend.component }}-container
+        image: {{ .Values.backend.container.image }}
+        ports:
+          - containerPort: {{ .Values.backend.container.containerPort }}
+        {{- if .Values.backend.container.resources }}
+        resources:
+          {{- toYaml .Values.backend.container.resources | nindent 10 }}
+        {{- end }}
+        {{- if not .Values.database.external }}
+        env:
+          - name: DB_HOST
+            value: {{ include "app.fullname" . }}-{{ .Values.database.component }}-service
+        {{- end }}
+        envFrom:
+          {{- if eq .Values.secretsType "configmap" }}
+          - configMapRef:
+              name: {{ .Values.database.component }}-configmap
+          {{- else if eq .Values.secretsType "sealed-secrets" }}
+          - secretRef:
+              name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+          {{- else if eq .Values.secretsType "external" }}
+          - secretRef:
+              name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-external-secret
+          - configMapRef:
+              name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-external-configmap
+          {{- end }}
+            
+

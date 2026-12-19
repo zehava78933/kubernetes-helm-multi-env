@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.frontend.component }}
+  namespace: {{ .Values.frontend.namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.frontend.component }}
+    serviceName: {{ .Values.frontend.component }}-service
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.frontend.component }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" . | nindent 8 }}
+        app: {{ .Values.frontend.component }}
+    spec:
+      containers:
+      - name: {{ .Values.frontend.component }}-container
+        image: {{ .Values.frontend.container.image }}
+        ports:
+          - containerPort: {{ .Values.frontend.container.containerPort }}
+        {{- if .Values.frontend.container.resources }}
+        resources:
+          {{- toYaml .Values.frontend.container.resources | nindent 10 }}
+        {{- end }}
+

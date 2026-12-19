@@ -1,0 +1,95 @@
+fullnameOverride: app-stag
+
+backend:
+  component: backend
+  namespace: default
+  replicas: 2
+  container:
+    image: "python:3.10-slim"
+    containerPort: 8080
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30080
+    targetPort: 8080
+  
+
+frontend:
+  component: frontend
+  namespace: default
+  replicas: 2
+  container:
+    image: "node:18-alpine"
+    containerPort: 3000
+    resources:
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+  service:
+    type: NodePort
+    port: 3000
+    nodePort: 30000
+    targetPort: 3000
+  
+
+
+database:
+  component: database-postgres
+  external: false
+  namespace: default
+  replicas: 1
+  container:
+    containerPort: 5432
+    image: "postgres:15-alpine"
+  volumeMounts:
+    - name: database-storage
+      mountPath: /var/lib/postgresql/data
+      storageSize: 10Gi
+
+  service: 
+    type: NodePort
+    port: 5432
+    nodePort: 30001
+    targetPort: 5432
+
+
+  env:
+    POSTGRES_DB: "myapp"
+    POSTGRES_USER: "postgres"
+    POSTGRES_PASSWORD: "MySecurePassword123"
+    PGDATA: "/var/lib/postgresql/data/pgdata"
+
+  backupSchedule: "0 3 * * *" # Run the backup every day at 3 AM
+  cronjob:
+    image: "postgres:15-alpine"
+  backup:
+    enabled: true  
+
+    
+
+autoscaling:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  host: "staging.myapp.com"
+  tls:
+    certManager: false
+
+
+pdb:
+  enabled: false
+  minAvailable: 2
+
+
+monitoring:
+  enabled: true
+  interval: 30s
+  alertsEnabled: false
+
+secretsType: "sealed-secrets"

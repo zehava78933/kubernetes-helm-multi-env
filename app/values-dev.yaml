@@ -1,0 +1,73 @@
+fullnameOverride: app-dev
+
+backend:
+  component: backend
+  namespace: default
+  replicas: 1
+  container:
+    image: "python:3.10-slim"
+    containerPort: 8080
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30080
+    targetPort: 8080
+  
+
+frontend:
+  component: frontend
+  namespace: default
+  replicas: 1
+  container:
+    image: "node:18-alpine"
+    containerPort: 3000
+  service:
+    type: NodePort
+    port: 3000
+    nodePort: 30000
+    targetPort: 3000
+  
+
+
+database:
+  component: database-postgres
+  external: false
+  namespace: default
+  replicas: 1
+  backup:
+    enabled: false
+  container:
+    containerPort: 5432
+    image: "postgres:15-alpine"
+  volumeMounts:
+    - name: database-storage
+      mountPath: /var/lib/postgresql/data
+      storageSize: 10Gi
+
+  service: 
+    type: NodePort
+    port: 5432
+    nodePort: 30001
+    targetPort: 5432
+
+
+  env:
+    POSTGRES_DB: "myapp"
+    POSTGRES_USER: "postgres"
+    POSTGRES_PASSWORD: "MySecurePassword123"
+    PGDATA: "/var/lib/postgresql/data/pgdata"
+
+  
+autoscaling:
+  enabled: false
+
+ingress:
+  enabled: false
+
+pdb:
+  enabled: false
+
+monitoring:
+  enabled: false
+
+secretsType: "configmap"

@@ -1,0 +1,17 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: ://coreos.com
+kind: ServiceMonitor
+metadata:
+  name: {{ include "app.fullname" . }}-backend-monitor
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.backend.component }}
+    release: prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.backend.component }}
+  endpoints:
+   - port: {{ .Values.backend.component }}-port
+     interval: 30s
+{{- end }}

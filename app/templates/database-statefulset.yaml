@@ -1,0 +1,68 @@
+{{- if not .Values.database.external }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.database.component }}
+  namespace: default
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.database.component }}
+spec:
+  serviceName: {{ include "app.fullname" . }}-{{ .Values.database.component }}-service
+  replicas: {{ .Values.database.replicas }}
+  selector:
+    matchLabels:
+     app: {{ .Values.database.component }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" . | nindent 8 }}
+        app: {{ .Values.database.component }}
+    spec:
+      containers:
+      - name: {{ .Values.database.component }}-container
+        image: {{ .Values.database.container.image }}
+        ports:
+        - containerPort: {{ .Values.database.container.containerPort }}
+        envFrom:
+          {{- if eq .Values.secretsType "configmap" }}
+          - configMapRef:
+              name: {{ .Values.database.component }}-configmap
+          {{- else if eq .Values.secretsType "sealed-secrets" }}
+          - secretRef:
+              name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+          {{- end }}
+        volumeMounts:
+          {{- range .Values.database.volumeMounts }}
+          - name: {{ .name | quote }}
+            mountPath: {{ .mountPath | quote }}
+          {{- end }}
+  volumeClaimTemplates:
+    {{- range .Values.database.volumeMounts }}
+    - metadata:
+        name: {{ .name | quote }}
+      spec:
+         accessModes: [ "ReadWriteOnce" ]
+         resources:
+           requests:
+             storage: {{ .storageSize | quote }}
+    {{- end }}
+
+{{- else }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-external-configmap
+  namespace: default
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{ .Values.database.component }}
+data:
+    DB_HOST: {{ .Values.database.externalHost | quote }}
+    DB_PORT: {{ .Values.database.port | quote }}
+    DB_NAME: {{ .Values.database.env.POSTGRES_DB | quote }}
+    DB_USER: {{ .Values.database.env.POSTGRES_USER | quote }}
+    DATABASE_URL: "postgresql://{{ .Values.database.env.POSTGRES_USER }}@{{ .Values.database.externalHost }}:{{ .Values.database.port | default "5432" }}/{{ .Values.database.env.POSTGRES_DB }}" 
+{{- end }}
+
+  

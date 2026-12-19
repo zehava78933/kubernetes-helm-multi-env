@@ -1,0 +1,72 @@
+{{- if eq .Values.secretsType "configmap" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.database.component }}-configmap
+data:
+  POSTGRES_DB: {{ .Values.database.env.POSTGRES_DB | quote }}
+  POSTGRES_USER: {{ .Values.database.env.POSTGRES_USER | quote }}
+  POSTGRES_PASSWORD: {{ .Values.database.env.POSTGRES_PASSWORD | quote }}
+  PGDATA: {{ .Values.database.env.PGDATA | quote }}
+
+
+
+{{- else if eq .Values.secretsType "sealed-secrets" }}
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+  namespace: {{ .Values.database.namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{.Values.database.component }}
+spec:
+  template:
+    metadata:
+      labels:
+        app: {{ include "app.fullname" . }}-{{ .Values.database.component }}-sealed-secret
+    type: Opaque
+  encryptedData:
+    POSTGRES_PASSWORD: {{ .Values.database.env.POSTGRES_PASSWORD | b64enc  | quote }}
+    POSTGRES_USER: {{ .Values.database.env.POSTGRES_USER | b64enc  | quote }}
+    POSTGRES_DB: {{ .Values.database.env.POSTGRES_DB | b64enc  | quote }}
+    PGDATA: {{ .Values.database.env.PGDATA | b64enc  | quote }}
+
+
+
+{{- else if eq .Values.secretsType "external" }}
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-external-secret
+  namespace: {{ .Values.database.namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app: {{.Values.database.component }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: {{ .Values.database.externalSecretStore }}
+    kind: ClusterSecretStore
+  target:
+    name: {{ include "app.fullname" . }}-{{ .Values.database.component }}-external-secret
+    creationPolicy: Owner
+  data:
+    - secretKey: POSTGRES_PASSWORD
+      remoteRef:
+        key: {{ .Values.database.awsSecretKey }}
+        property: POSTGRES_PASSWORD
+    - secretKey: POSTGRES_USER
+      remoteRef:
+        key: {{ .Values.database.awsSecretKey }}
+        property: POSTGRES_USER
+    - secretKey: POSTGRES_DB
+
+      remoteRef:
+        key: {{ .Values.database.awsSecretKey }}
+        property: POSTGRES_DB
+    - secretKey: PGDATA
+      remoteRef:
+        key: {{ .Values.database.awsSecretKey }}
+        property: PGDATA
+{{- end }} 
